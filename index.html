@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2D Stress &amp; Strain Rosette Analyser</title>
+  <meta name="description" content="Interactive 2D stress transformation, Mohr's circle and strain rosette analysis.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%231d4ed8' stroke-width='3'/%3E%3Cpath d='M6 22 26 10' stroke='%23dc2626' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <h1>2D Stress &amp; Strain Rosette Analyser</h1>
+      <p>EMT 5203 Experimental Stress Analysis: stress transformation, Mohr's circle and strain rosettes</p>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-stress" data-tab="stress" aria-controls="panel-stress">Stress analysis</button>
+      <button role="tab" id="tab-rosette" data-tab="rosette" aria-controls="panel-rosette">Strain rosette</button>
+      <button role="tab" id="tab-validation" data-tab="validation" aria-controls="panel-validation">Validation</button>
+      <button role="tab" id="tab-theory" data-tab="theory" aria-controls="panel-theory">Theory &amp; signs</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ───────────── 1. Two-dimensional stress ───────────── -->
+    <section id="panel-stress" role="tabpanel" aria-labelledby="tab-stress">
+      <div class="layout">
+        <div class="sidebar">
+          <form class="card" id="stress-form" novalidate>
+            <h2>Stress state</h2>
+            <label class="field">
+              <span>σ<sub>x</sub> normal stress on x-face</span>
+              <span class="input"><input id="sx" type="number" step="any" inputmode="decimal"><em>MPa</em></span>
+            </label>
+            <label class="field">
+              <span>σ<sub>y</sub> normal stress on y-face</span>
+              <span class="input"><input id="sy" type="number" step="any" inputmode="decimal"><em>MPa</em></span>
+            </label>
+            <label class="field">
+              <span>τ<sub>xy</sub> shear stress</span>
+              <span class="input"><input id="txy" type="number" step="any" inputmode="decimal"><em>MPa</em></span>
+            </label>
+            <label class="field">
+              <span>θ plane angle (CCW from +x)</span>
+              <span class="input"><input id="theta" type="number" step="any" inputmode="decimal"><em>deg</em></span>
+            </label>
+            <input id="theta-range" type="range" min="-180" max="180" step="1" aria-label="Plane angle slider">
+            <div class="button-row">
+              <button type="button" id="go-principal">Principal plane</button>
+              <button type="button" id="go-shear">Max-shear plane</button>
+              <button type="button" id="go-zero">θ = 0°</button>
+              <button type="button" id="animate">▶ Rotate</button>
+            </div>
+            <p class="signs">Tension is positive. τ<sub>xy</sub> is positive when it acts toward +y on the +x face. θ is positive counter-clockwise.</p>
+            <p class="error" id="stress-error" role="alert" hidden></p>
+          </form>
+          <div class="card" id="stress-results" aria-live="polite"></div>
+          <details class="card" id="stress-working"><summary>Show working</summary><div></div></details>
+        </div>
+
+        <div class="graphics">
+          <figure class="card">
+            <figcaption>Mohr's circle <small>drag or click to rotate the plane</small></figcaption>
+            <svg id="mohr-stress" role="img" aria-label="Mohr's circle of stress"></svg>
+            <p class="legend">
+              <span class="key current"></span>plane at θ
+              <span class="key ref"></span>x and y faces
+              <span class="key principal"></span>principal
+              <span class="key maxshear"></span>max shear
+            </p>
+            <p class="note">Sign convention: τ is plotted positive downward, so the x-face is the point (σ<sub>x</sub>, τ<sub>xy</sub>) and a CCW rotation θ of the element is a CCW rotation 2θ on the circle.</p>
+          </figure>
+          <figure class="card">
+            <figcaption>Stress element at θ <small>drag the element to rotate it</small></figcaption>
+            <svg id="element" role="img" aria-label="Rotated stress element"></svg>
+            <p class="legend">
+              <span class="key normal"></span>normal stress (out = tension, in = compression)
+              <span class="key shear"></span>shear stress
+            </p>
+            <p class="note">θ is measured CCW from the x-axis to x′, the normal of the plane analysed. Stresses are in MPa.</p>
+          </figure>
+          <figure class="card wide">
+            <figcaption>Stress on a plane against θ <small>drag to choose θ</small></figcaption>
+            <svg id="curves" role="img" aria-label="Normal and shear stress against plane angle"></svg>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── 2. Strain rosette ───────────── -->
+    <section id="panel-rosette" role="tabpanel" aria-labelledby="tab-rosette" hidden>
+      <div class="layout">
+        <div class="sidebar">
+          <form class="card" id="rosette-form" novalidate>
+            <h2>Rosette readings</h2>
+            <div class="segmented" role="radiogroup" aria-label="Rosette type">
+              <label><input type="radio" name="rtype" value="rectangular"><span>Rectangular<br><small>0°, 45°, 90°</small></span></label>
+              <label><input type="radio" name="rtype" value="delta"><span>Delta<br><small>0°, 60°, 120°</small></span></label>
+            </div>
+            <label class="field">
+              <span id="ea-label">ε<sub>a</sub></span>
+              <span class="input"><input id="ea" type="number" step="any" inputmode="decimal"><em>µε</em></span>
+            </label>
+            <label class="field">
+              <span id="eb-label">ε<sub>b</sub></span>
+              <span class="input"><input id="eb" type="number" step="any" inputmode="decimal"><em>µε</em></span>
+            </label>
+            <label class="field">
+              <span id="ec-label">ε<sub>c</sub></span>
+              <span class="input"><input id="ec" type="number" step="any" inputmode="decimal"><em>µε</em></span>
+            </label>
+            <label class="field">
+              <span>Material preset</span>
+              <select id="material"></select>
+            </label>
+            <label class="field">
+              <span>Young's modulus E</span>
+              <span class="input"><input id="E" type="number" step="any" min="0" inputmode="decimal"><em>GPa</em></span>
+            </label>
+            <label class="field">
+              <span>Poisson's ratio ν</span>
+              <span class="input"><input id="nu" type="number" step="0.01" inputmode="decimal"><em>–</em></span>
+            </label>
+            <p class="signs">1 µε = 10⁻⁶. Elongation is positive. Gauge a lies along +x; angles are counter-clockwise.</p>
+            <p class="error" id="rosette-error" role="alert" hidden></p>
+          </form>
+          <div class="card" id="rosette-results" aria-live="polite"></div>
+        </div>
+
+        <div class="graphics">
+          <figure class="card">
+            <figcaption>Gauge layout and principal directions</figcaption>
+            <svg id="rosette-layout" role="img" aria-label="Strain rosette layout"></svg>
+            <label class="phi">
+              <span>Virtual gauge angle φ</span>
+              <input id="phi" type="range" min="-180" max="180" step="1">
+              <output id="phi-out"></output>
+            </label>
+          </figure>
+          <figure class="card">
+            <figcaption>Mohr's circle of strain <small>click or drag to aim the virtual gauge</small></figcaption>
+            <svg id="mohr-strain" role="img" aria-label="Mohr's circle of strain"></svg>
+            <p class="legend">
+              <span class="key marker"></span>gauges a, b, c
+              <span class="key current"></span>virtual gauge
+              <span class="key principal"></span>principal
+            </p>
+            <p class="note">γ/2 (half the engineering shear strain) is plotted positive downward. Angles on the circle are twice the gauge angles, in the same sense.</p>
+          </figure>
+          <figure class="card">
+            <figcaption>Principal stress element</figcaption>
+            <svg id="rosette-element" role="img" aria-label="Principal stress element"></svg>
+            <p class="legend"><span class="key normal"></span>principal stresses, drawn at the ε1 direction</p>
+          </figure>
+          <figure class="card explain">
+            <figcaption>Working</figcaption>
+            <div id="rosette-working"></div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── 3. Validation ───────────── -->
+    <section id="panel-validation" role="tabpanel" aria-labelledby="tab-validation" hidden>
+      <div class="card">
+        <h2>Validation against independent hand calculations</h2>
+        <p>The "hand" values come from step-by-step calculations done independently of the code and stored as fixed numbers. The "app" values are computed live in your browser by the same functions the calculator uses. Full working is in <code>docs/VALIDATION.md</code>.</p>
+        <p id="validation-summary" class="summary"></p>
+      </div>
+      <div id="validation-list" class="validation-grid"></div>
+    </section>
+
+    <!-- ───────────── 4. Theory ───────────── -->
+    <section id="panel-theory" role="tabpanel" aria-labelledby="tab-theory" hidden>
+      <div class="theory">
+        <article class="card">
+          <h2>Sign conventions</h2>
+          <ul>
+            <li><b>Normal stress σ and strain ε:</b> tension (stretching) positive, compression negative.</li>
+            <li><b>Shear stress τ<sub>xy</sub>:</b> positive when it acts in +y on the face with outward normal +x (and in +x on the +y face).</li>
+            <li><b>Shear strain γ<sub>xy</sub>:</b> engineering shear strain, positive when the right angle between the +x and +y axes gets smaller.</li>
+            <li><b>Angles:</b> degrees, positive counter-clockwise from +x. Principal directions are given in (−90°, 90°].</li>
+            <li><b>Mohr's circle:</b> the shear axis is positive <em>downward</em>, so 2θ on the circle turns the same way as θ on the element.</li>
+          </ul>
+          <svg id="sign-diagram" role="img" aria-label="Positive sense of the stress components"></svg>
+          <p class="legend">All components shown in their positive sense.</p>
+        </article>
+
+        <article class="card">
+          <h2>Stress transformation</h2>
+          <p class="eq">σx′ = (σx + σy)/2 + (σx − σy)/2 · cos 2θ + τxy · sin 2θ</p>
+          <p class="eq">σy′ = (σx + σy)/2 − (σx − σy)/2 · cos 2θ − τxy · sin 2θ</p>
+          <p class="eq">τx′y′ = −(σx − σy)/2 · sin 2θ + τxy · cos 2θ</p>
+          <h3>Principal stresses and maximum shear</h3>
+          <p class="eq">C = (σx + σy)/2,  R = √[((σx − σy)/2)² + τxy²]</p>
+          <p class="eq">σ1 = C + R,  σ2 = C − R,  τmax (in-plane) = R</p>
+          <p class="eq">θp1 = ½ · atan2(2τxy, σx − σy),  θp2 = θp1 ± 90°</p>
+          <p class="eq">θs = θp1 − 45° (where τx′y′ = +τmax and σ = C)</p>
+          <p class="eq">τabs,max = [max(σ1, 0) − min(σ2, 0)] / 2  (since σ3 = 0)</p>
+          <p>If R = 0 the circle is a single point: every direction is principal and θp is undefined.</p>
+        </article>
+
+        <article class="card">
+          <h2>Strain rosettes</h2>
+          <p>A gauge at angle φ reads only the normal strain along its axis:</p>
+          <p class="eq">ε(φ) = εx cos²φ + εy sin²φ + γxy sin φ cos φ</p>
+          <p>Three gauges give three equations for εx, εy and γxy.</p>
+          <h3>Rectangular (0°, 45°, 90°)</h3>
+          <p class="eq">εx = εa,  εy = εc,  γxy = 2εb − εa − εc</p>
+          <h3>Delta (0°, 60°, 120°)</h3>
+          <p class="eq">εx = εa,  εy = (2εb + 2εc − εa)/3,  γxy = 2(εb − εc)/√3</p>
+          <h3>Principal strains</h3>
+          <p class="eq">ε1,2 = (εx + εy)/2 ± √[((εx − εy)/2)² + (γxy/2)²]</p>
+          <p class="eq">θp = ½ · atan2(γxy, εx − εy),  γmax (in-plane) = ε1 − ε2</p>
+        </article>
+
+        <article class="card">
+          <h2>Hooke's law (plane stress)</h2>
+          <p class="eq">σ1 = E/(1 − ν²) · (ε1 + ν ε2)</p>
+          <p class="eq">σ2 = E/(1 − ν²) · (ε2 + ν ε1)</p>
+          <p class="eq">σx = E/(1 − ν²) · (εx + ν εy),  σy = E/(1 − ν²) · (εy + ν εx)</p>
+          <p class="eq">τxy = G γxy,  G = E / [2(1 + ν)]</p>
+          <p class="eq">εz = −ν/(1 − ν) · (εx + εy)</p>
+          <p>Note that σ1 ≠ E ε1: the other principal strain contributes through Poisson's effect. Plane stress means σz = 0, but εz is <em>not</em> zero.</p>
+          <h3>Assumptions</h3>
+          <ul>
+            <li>Homogeneous, isotropic, linear-elastic material and small strains.</li>
+            <li>Plane stress: the rosette is on a traction-free surface (σz = τxz = τyz = 0).</li>
+            <li>The three gauges measure the strain at the same point; strain is uniform under the rosette.</li>
+            <li>Transverse sensitivity, temperature effects and lead-wire errors are already corrected.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>Calculations run entirely in your browser. No data is sent or stored.</footer>
+
+  <script src="js/stress-core.js"></script>
+  <script src="js/rosette-core.js"></script>
+  <script src="js/validation-cases.js"></script>
+  <script src="js/svg-utils.js"></script>
+  <script src="js/mohr-circle.js"></script>
+  <script src="js/stress-element.js"></script>
+  <script src="js/transform-plot.js"></script>
+  <script src="js/rosette-view.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
