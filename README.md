@@ -1,8 +1,8 @@
 # 2D Stress & Strain Rosette Analyser
 
-An interactive web application for two-dimensional stress analysis and strain rosette reduction (EMT 5203 Experimental Stress Analysis practical exercise).
+An interactive web application for two-dimensional stress analysis and strain rosette reduction
 
-**Live app:** `https://YOUR-USERNAME.github.io/stress-rosette-analyzer/` *(replace with your link after deploying)*
+**Live app:** `https://github.com/troneiks-bes/stress-rosette-analyzer/blob/main/README.md` 
 
 It is plain HTML, CSS and JavaScript with no libraries and no build step. All calculations run in the browser.
 
